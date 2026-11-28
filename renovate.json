@@ -23,6 +23,13 @@
       "semanticCommitType": "chore"
     },
     {
+      "description": "Bundle non-major Go module updates into one pull request that is kept up to date. Security updates (OSV) still get their own pull request. The Go toolchain is excluded.",
+      "matchManagers": ["gomod"],
+      "matchDatasources": ["go"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "go modules"
+    },
+    {
       "description": "Kubernetes libraries and controller-runtime must be updated together",
       "matchPackageNames": ["k8s.io/**", "sigs.k8s.io/controller-runtime", "sigs.k8s.io/structured-merge-diff/**"],
       "groupName": "kubernetes"
