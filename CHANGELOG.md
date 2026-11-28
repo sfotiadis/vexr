@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.1](https://github.com/sfotiadis/vexr/compare/v0.1.0...v0.1.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** update kubernetes to v0.37.3 ([a287177](https://github.com/sfotiadis/vexr/commit/a2871773e659333bde81cc599d3df19c2eeeee33))
+* **deps:** update kubernetes to v0.37.3 ([9afc4f9](https://github.com/sfotiadis/vexr/commit/9afc4f99354dea1d4f9579d0944870cfb534dfdc))
+* **deps:** update module github.com/prometheus/client_golang to v1.25.0 ([96449fc](https://github.com/sfotiadis/vexr/commit/96449fc4bac2a7c0c9edb1dfac56fe221739ab61))
+* **deps:** update module github.com/prometheus/client_golang to v1.25.0 ([b0cd872](https://github.com/sfotiadis/vexr/commit/b0cd8728909599ed8682c7a0e0b2ceed02a590e5))
+* **deps:** update module golang.org/x/time to v0.16.0 ([30ce7a2](https://github.com/sfotiadis/vexr/commit/30ce7a27973a8a52a3e7687c12657e3b3d855e34))
+* **deps:** update module golang.org/x/time to v0.16.0 ([d42abd8](https://github.com/sfotiadis/vexr/commit/d42abd852a2bc6c831c053e84744539de20967be))
+* **deps:** update module google.golang.org/protobuf to v1.36.12 ([90c4478](https://github.com/sfotiadis/vexr/commit/90c44784d35e1b5776f033b3db43e694a8755505))
+* **deps:** update module google.golang.org/protobuf to v1.36.12 ([e4b5d2c](https://github.com/sfotiadis/vexr/commit/e4b5d2c6df4468a53b6288bee3f4ccfe6de501de))
+
 ## 0.1.0 (2026-11-28)
 
 
