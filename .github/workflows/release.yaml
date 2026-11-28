@@ -36,7 +36,7 @@ jobs:
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write # append the image to the release notes
       packages: write
       id-token: write # keyless cosign signing
     env:
