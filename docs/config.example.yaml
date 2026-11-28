@@ -1,0 +1,218 @@
+# vexr configuration – all options with their default values.
+# Only set what you want to change; everything omitted keeps its default.
+# Hot-reloaded (no restart): engine, reports, exposure, scoring, exceptions, vex, metrics, assessments.
+# Restart required: feeds, hubble, vex.configMapSelector (cache filter).
+
+engine:
+  debounce: 2s          # wait after a change before evaluating (batches event bursts)
+  minInterval: 15s      # minimum time between two evaluations
+  resyncInterval: 10m   # full evaluation at least this often
+  # After startup, wait this long for the KEV and EPSS feeds before the first evaluation;
+  # without them, actively exploited vulnerabilities would be rated too low.
+  feedWaitTimeout: 10m
+
+reports:
+  # Trivy deletes reports after their TTL and rescans. Findings of a deleted report are kept
+  # this long (while the workload still exists) so alerts don't resolve and re-fire.
+  deletionGracePeriod: 2h
+  # Ignore reports of workloads without replicas (e.g. old ReplicaSets after a rollout).
+  skipInactiveWorkloads: true
+  namespaces:
+    include: []         # empty = all namespaces
+    exclude: []
+  # Report running containers without a VulnerabilityReport (vexr_unscanned_containers), so that
+  # "no findings" cannot be mistaken for "not scanned".
+  coverage:
+    enabled: true
+    gracePeriod: 1h     # time for Trivy to scan new pods
+    excludeNamespaces: []   # e.g. namespaces excluded from Trivy scanning on purpose
+
+feeds:
+  httpTimeout: 2m
+  userAgent: "vexr (+https://github.com/sfotiadis/vexr)"
+  kev:
+    enabled: true
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    interval: 6h
+  epss:
+    enabled: true
+    url: https://epss.cyentia.com/epss_scores-current.csv.gz
+    interval: 12h
+  cve:
+    # Per-CVE records from CVE.org: CVSS attack vector and CISA SSVC (exploitation, automatable).
+    enabled: true
+    baseURL: https://cveawg.mitre.org/api/cve/
+    requestsPerSecond: 5
+    concurrency: 4
+    cacheTTL: 168h
+    negativeCacheTTL: 24h
+    cacheFile: ""       # e.g. /var/cache/vexr/cve.json on an emptyDir/PVC to survive restarts
+    # Non-CVE IDs (GHSA, GO, RUSTSEC, ...) are resolved to their CVE aliases via OSV so that KEV,
+    # EPSS and CVE records apply to them. Empty disables alias lookups.
+    osvBaseURL: https://api.osv.dev/v1/vulns/
+
+exposure:
+  enabled: true
+  # Exposure levels: internet (public entry point), network (internal entry point: reachable from
+  # the LAN/VPN/corporate network), cluster (no entry point from outside), isolated (denied by policy).
+  # Which entry points are reachable from the internet; all others count as internal. Evaluation order:
+  # private → public → privateClasses → publicClasses → mode.
+  # mode auto: public if any status address is a public IP or a hostname,
+  # private if all addresses are private, otherwise unknownIsPublic.
+  gateways:
+    mode: auto
+    public: []            # namespace/name
+    private: []           # e.g. [infra/internal-gateway]
+    publicClasses: []     # gatewayClassName
+    privateClasses: []
+    unknownIsPublic: true
+  ingresses:
+    mode: auto
+    public: []
+    private: []
+    publicClasses: []     # ingressClassName
+    privateClasses: []
+    unknownIsPublic: true
+  loadBalancers:
+    mode: auto
+    public: []
+    private: []
+    publicClasses: []     # loadBalancerClass
+    privateClasses: []
+    unknownIsPublic: true
+  # Traefik IngressRoute, IngressRouteTCP and IngressRouteUDP (traefik.io and traefik.containo.us).
+  # Classes are taken from the kubernetes.io/ingress.class annotation. Order: private, public,
+  # privateClasses, publicClasses, privateEntryPoints (all entry points of the route private), mode.
+  ingressRoutes:
+    mode: public
+    public: []
+    private: []
+    publicClasses: []
+    privateClasses: []
+    unknownIsPublic: true
+    privateEntryPoints: []  # e.g. [internal]
+  nodePort: internet      # internet | network | cluster – who can reach node ports?
+  hostNetwork: internet   # internet | network | cluster – same for hostNetwork / hostPort pods
+  networkPolicies: true   # evaluate NetworkPolicies and Cilium policies
+  privateCIDRs: []        # in addition to RFC1918, CGNAT, loopback, link-local, ULA
+
+hubble:
+  enabled: false
+  address: hubble-relay.kube-system.svc.cluster.local:80
+  tls:
+    enabled: false
+    caFile: ""
+    certFile: ""
+    keyFile: ""
+    serverName: ""
+    insecureSkipVerify: false
+  observationWindow: 24h
+  internetLabels: [reserved:world, reserved:world-ipv4, reserved:world-ipv6]
+  # Traffic from these identities to a workload that is statically exposed via a Gateway/Ingress
+  # counts as observed internet traffic (Cilium's Gateway API/Ingress uses reserved:ingress).
+  proxyLabels: [reserved:ingress]
+  reconnectBackoff: 10s
+
+scoring:
+  deriveSeverityFromScore: true   # Trivy severity UNKNOWN → derive from the CVSS score
+  unknownAttackVector: network    # assumed if no CVSS vector is known (conservative)
+  criticality:
+    label: vexr.io/criticality    # namespace label
+    default: normal
+    adjust: {high: -1, low: 1}    # -1 = one step more urgent
+  blastRadius:
+    dangerousCapabilities: [ALL, SYS_ADMIN, NET_ADMIN, SYS_PTRACE, SYS_MODULE, DAC_READ_SEARCH, BPF, PERFMON, SYS_RAWIO]
+    hostPathIsHigh: true
+    runAsRootIsHigh: false
+  defaultPriority: P4
+  # The first matching rule wins. All conditions of a rule must match; list values are OR.
+  # Conditions: exploitation [active,poc,none],
+  # exposure [internet-observed,internet,network-observed,network,cluster,isolated],
+  # severity, attackVector [network,adjacent,local,physical,unknown], blastRadius [high,normal],
+  # criticality, egressInternet [observed,not-observed,unknown], automatable [yes,no,unknown],
+  # technicalImpact [total,partial,unknown], exploitationData [available,unavailable],
+  # fixAvailable, kev, kevRansomware (bool),
+  # minEPSS, minEPSSPercentile, minScore (number).
+  # Setting rules replaces the whole default table.
+  rules:
+    - name: kev-internet-remote
+      description: Actively exploited (CISA KEV / SSVC), remotely exploitable and reachable from the internet
+      priority: P1
+      when: {exploitation: [active], exposure: [internet-observed, internet], attackVector: [network]}
+    - name: epss-likely-internet-remote
+      description: Exploitation likely (EPSS >= 0.5), remotely exploitable and reachable from the internet
+      priority: P1
+      when: {minEPSS: 0.5, exposure: [internet-observed, internet], attackVector: [network]}
+    - name: kev-internet
+      description: Actively exploited and the workload is reachable from the internet (local/adjacent attack vector)
+      priority: P2
+      when: {exploitation: [active], exposure: [internet-observed, internet]}
+    - name: kev-high-blast-radius
+      description: Actively exploited in a workload with elevated privileges
+      priority: P2
+      when: {exploitation: [active], blastRadius: [high]}
+    - name: kev-internal
+      description: Actively exploited, reachable from the internal network or from within the cluster
+      priority: P2
+      when: {exploitation: [active], exposure: [network-observed, network, cluster]}
+    - name: epss-likely-network-remote
+      description: Exploitation likely (EPSS >= 0.5), remotely exploitable and reachable from the internal network
+      priority: P2
+      when: {minEPSS: 0.5, exposure: [network-observed, network], attackVector: [network]}
+    - name: poc-internet-severe
+      description: Public proof of concept, severe, remotely exploitable and reachable from the internet
+      priority: P2
+      when: {exploitation: [poc], exposure: [internet-observed, internet], severity: [CRITICAL, HIGH], attackVector: [network]}
+    - name: epss-possible-internet-severe
+      description: Exploitation possible (EPSS >= 0.1), severe, remotely exploitable and reachable from the internet
+      priority: P2
+      when: {minEPSS: 0.1, exposure: [internet-observed, internet], severity: [CRITICAL, HIGH], attackVector: [network]}
+    - name: critical-internet-remote
+      description: "Critical, remotely exploitable and reachable from the internet, even without known exploitation: new vulnerabilities often have no KEV or EPSS data yet"
+      priority: P2
+      when: {severity: [CRITICAL], exposure: [internet-observed, internet], attackVector: [network]}
+    - name: critical-no-exploitation-data
+      description: Critical and reachable from outside the cluster, but the ID cannot be mapped to a CVE (e.g. BDSA), so exploitation cannot be assessed
+      priority: P2
+      when: {severity: [CRITICAL], exploitationData: [unavailable], exposure: [internet-observed, internet, network-observed, network]}
+    - name: high-internet-remote
+      description: High severity, remotely exploitable and reachable from the internet, no known exploitation
+      priority: P3
+      when: {severity: [HIGH], exposure: [internet-observed, internet], attackVector: [network]}
+    - name: severe-fixable
+      description: "Severe and a fix is available: update in the next regular cycle"
+      priority: P3
+      when: {severity: [CRITICAL, HIGH], fixAvailable: true}
+    - name: kev-isolated
+      description: Actively exploited but the workload is isolated
+      priority: P3
+      when: {exploitation: [active]}
+
+# Exceptions change the outcome for matching findings. Empty fields match everything;
+# image supports a trailing * as prefix match. Expired exceptions are ignored.
+exceptions: []
+#  - cve: CVE-2026-12345
+#    namespace: shop
+#    workload: frontend
+#    action: setPriority        # or: suppress
+#    priority: P3
+#    until: "2027-01-31"
+#    reason: "WAF rule blocks the exploit path, ticket SEC-123"
+
+vex:
+  enabled: true
+  # ConfigMaps with this label may contain OpenVEX JSON documents (any key).
+  configMapSelector: vexr.io/vex=true
+  files: []               # files or directories (*.json) with OpenVEX documents
+
+metrics:
+  findingPriorities: [P1, P2]   # exported as individual vexr_finding series
+  maxFindingSeries: 5000        # cap, most urgent first (0 = unlimited)
+  includeTitle: true
+  titleMaxLength: 120
+
+assessments:
+  enabled: true                 # requires the VulnerabilityAssessment CRD (config/crd)
+  includePriorities: [P1, P2, P3]
+  includeSuppressed: true
+  maxFindings: 250
