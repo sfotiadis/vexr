@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/sfotiadis/vexr/compare/v0.1.1...v0.1.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** update module google.golang.org/grpc to v1.85.0 ([dcbd419](https://github.com/sfotiadis/vexr/commit/dcbd4195b66bc3a5fa6ece1004ad3a2b21f9cd36))
+* **deps:** update module google.golang.org/grpc to v1.85.0 ([8b0841f](https://github.com/sfotiadis/vexr/commit/8b0841f522c38156e26dd0c0ccae02bf867a2a73))
+
 ## [0.1.1](https://github.com/sfotiadis/vexr/compare/v0.1.0...v0.1.1) (2026-11-28)
 
 
