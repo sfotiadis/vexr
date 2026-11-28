@@ -1,0 +1,65 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
+
+  "labels": ["dependencies"],
+  "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+
+  "packageRules": [
+    {
+      "description": "Runtime dependencies end up in the image: release them (fix: → patch release via release-please)",
+      "matchManagers": ["gomod", "dockerfile"],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Build and CI tooling does not change the image: no release",
+      "matchManagers": ["github-actions", "custom.regex"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Kubernetes libraries and controller-runtime must be updated together",
+      "matchPackageNames": ["k8s.io/**", "sigs.k8s.io/controller-runtime", "sigs.k8s.io/structured-merge-diff/**"],
+      "groupName": "kubernetes"
+    },
+    {
+      "description": "Go toolchain: go directive in go.mod and the golang build image together",
+      "matchDepNames": ["go", "golang"],
+      "groupName": "go"
+    },
+    {
+      "description": "Keep the go directive on the latest patch release (security fixes in the standard library)",
+      "matchDatasources": ["golang-version"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Group GitHub Actions updates",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    }
+  ],
+
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "controller-gen version in the Makefile",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["sigs\\.k8s\\.io/controller-tools/cmd/controller-gen@(?<currentValue>v[0-9.]+)"],
+      "depNameTemplate": "sigs.k8s.io/controller-tools",
+      "datasourceTemplate": "go"
+    },
+    {
+      "customType": "regex",
+      "description": "golangci-lint version in the CI workflow",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.ya?ml$/"],
+      "matchStrings": ["golangci-lint-action@.*\\n\\s+with:\\n\\s+version: (?<currentValue>v[0-9.]+)"],
+      "depNameTemplate": "golangci/golangci-lint",
+      "datasourceTemplate": "github-releases"
+    }
+  ]
+}
