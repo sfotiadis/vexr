@@ -5,6 +5,14 @@ vexr does not send alerts itself; it exports Prometheus metrics. Alerts are crea
 ([crulabs/charts/vexr](https://github.com/crulabs/charts/tree/main/vexr)) ships the rules below;
 they can also be used on their own.
 
+## Scraping
+
+The finding metrics carry the `namespace` and `container` of the affected workload. Prometheus
+attaches the namespace and container of the scrape target (vexr itself) to every series and, on a
+conflict, renames the metric's labels to `exported_namespace` and `exported_container`. Scrape vexr
+with **`honorLabels: true`** (ServiceMonitor) or `honor_labels: true` (scrape config) so that the
+labels of the metrics win. The Helm chart does this by default (`serviceMonitor.honorLabels`).
+
 ## Metrics
 
 | Metric | Labels | Meaning |

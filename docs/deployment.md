@@ -40,7 +40,7 @@ cosign verify ghcr.io/sfotiadis/vexr:<version> \
 | CRD `VulnerabilityAssessment` | [config/crd/](../config/crd/) | Optional. Without the CRD, vexr does not write assessments and logs this once. |
 | ClusterRole | [config/rbac/role.yaml](../config/rbac/role.yaml) | Generated from the `+kubebuilder:rbac` markers (`make manifests`), plus ServiceAccount and ClusterRoleBinding |
 | ConfigMap with `config.yaml` | Helm chart | Mounted e.g. at `/etc/vexr/config.yaml`, `--config=/etc/vexr/config.yaml`. Changes are applied without a restart (except `feeds`, `hubble`, `vex.configMapSelector`). |
-| ServiceMonitor | Helm chart | port 8080 (`/metrics`, HTTP) |
+| ServiceMonitor | Helm chart | port 8080 (`/metrics`, HTTP), with `honorLabels: true` (see [alerting.md](alerting.md#scraping)) |
 | PrometheusRule | Helm chart | see [alerting.md](alerting.md) |
 
 The chart contains copies of the CRD and the ClusterRole (`files/crd.yaml`, `files/clusterrole.yaml`).
