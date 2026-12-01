@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/sfotiadis/vexr/compare/v0.1.2...v0.1.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update golang:1.27.4-trixie docker digest to 0265811 ([c6623ae](https://github.com/sfotiadis/vexr/commit/c6623aedc2917bd5bcb842e68b767589f12b87ee))
+* **deps:** update golang:1.27.4-trixie docker digest to 0265811 ([84e96da](https://github.com/sfotiadis/vexr/commit/84e96daf9597e2e0aadfff7cadc242b5658072ab))
+
 ## [0.1.2](https://github.com/sfotiadis/vexr/compare/v0.1.1...v0.1.2) (2026-11-28)
 
 
