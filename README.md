@@ -30,9 +30,9 @@ The result is exported as **Prometheus metrics** (`vexr_finding{priority="P1",â€
 as **`VulnerabilityAssessment`** resources with the reasoning for every finding:
 
 ```console
-$ kubectl get vas -n shop
+$ kubectl get vas -n foo
 NAME                         KIND         WORKLOAD   CONTAINER   HIGHEST   P1   P2   P3   P4    EXPOSURE   AGE
-replicaset-web-7d9f-nginx    Deployment   web        nginx       P1        1    0    4    112   internet   3h
+bar-nginx    Deployment   web        nginx       P1        1    0    4    112   internet   3h
 ```
 
 ## Documentation
@@ -95,7 +95,5 @@ internal/workload/       owner resolution, blast radius
 ```
 
 ## License
-
-Copyright 2026 The vexr Authors.
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
