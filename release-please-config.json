@@ -3,9 +3,18 @@
   "release-type": "go",
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
+  "separate-pull-requests": true,
   "packages": {
     ".": {
       "package-name": "vexr",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0",
+      "exclude-paths": ["cmd/kubectl-vexr"]
+    },
+    "cmd/kubectl-vexr": {
+      "package-name": "kubectl-vexr",
+      "component": "kubectl-vexr",
+      "include-component-in-tag": true,
       "changelog-path": "CHANGELOG.md",
       "initial-version": "0.1.0"
     }
