@@ -56,8 +56,9 @@ go install github.com/sfotiadis/vexr/cmd/kubectl-vexr@main                  # th
 ```
 
 `@latest` would resolve to the latest *controller* tag, which may carry an older plugin.
-`kubectl vexr version` prints `dev` for these builds, because the version is only set in
-release builds.
+`kubectl vexr version` prints the Go pseudo-version for these builds (e.g.
+`v0.1.4-0.20261208132200-4fc2248a1b2c`): its last part is the commit, the numbers before it
+come from the controller's tags and say nothing about the plugin version.
 
 ## Usage
 
