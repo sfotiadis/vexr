@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -166,8 +167,8 @@ func TestExplainFindingByAliasAndMissing(t *testing.T) {
 	}
 
 	buf.Reset()
-	found, err = ExplainFinding(&buf, fixtures(), "CVE-1999-0001", ExplainOptions{}, Style{})
-	if err != nil || found || !strings.Contains(buf.String(), "not listed in any of 4 assessments") {
+	found, err = ExplainFinding(&buf, fixtures(), "CVE-1999-0001", ExplainOptions{Where: "in namespace shop (-A searches all namespaces)"}, Style{})
+	if err != nil || found || !strings.Contains(buf.String(), "not listed in any of 4 assessments in namespace shop (-A searches all namespaces).") {
 		t.Errorf("missing ID: found=%v err=%v\n%s", found, err, buf.String())
 	}
 }
@@ -364,5 +365,42 @@ func TestParseWorkloadRef(t *testing.T) {
 		if _, _, err := ParseWorkloadRef(in); err == nil {
 			t.Errorf("ParseWorkloadRef(%q) should fail", in)
 		}
+	}
+}
+
+func TestTopByImage(t *testing.T) {
+	items := triageFixtures()
+	var buf bytes.Buffer
+	if err := TopByImage(&buf, items, TopOptions{MinPriority: "P3"}, Style{}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	lines := strings.Split(out, "\n")
+	if !strings.HasPrefix(lines[0], "IMAGE") || len(lines) < 2 {
+		t.Fatalf("header: %q", out)
+	}
+	// One image in three containers, two namespaces; CVE-2026-111497 counts once although it is
+	// in two containers and two packages; the suppressed finding is left out, the end-of-life
+	// finding counts (without a fix).
+	row := lines[1]
+	for _, want := range []string{"docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine", "2 workloads, 2 namespaces",
+		"P2", "1/3", "CVE-2026-125350"} {
+		if !strings.Contains(row, want) {
+			t.Errorf("%q missing in %q", want, row)
+		}
+	}
+	if fields := strings.Fields(row); !slices.Contains(fields, "0") {
+		t.Errorf("P1 count: %q", row)
+	}
+	if !strings.Contains(out, "1 image in 3 containers, 0 P1 and 1 P2 findings") {
+		t.Errorf("summary:\n%s", out)
+	}
+
+	buf.Reset()
+	if err := TopByImage(&buf, items, TopOptions{MinPriority: "P1"}, Style{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "No images with findings at P1") {
+		t.Errorf("empty: %s", buf.String())
 	}
 }

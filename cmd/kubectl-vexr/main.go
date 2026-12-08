@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-logr/logr"
 	"github.com/spf13/pflag"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/clientcmd"
@@ -29,11 +30,17 @@ import (
 const usage = `kubectl vexr shows the prioritized vulnerability assessments written by vexr.
 
 Usage:
-  kubectl vexr top [-A | -n NAMESPACE] [--min-priority P2] [--limit N]
-      Containers that need action, most urgent first.
+  kubectl vexr top [-A | -n NAMESPACE] [--min-priority P2] [--limit N] [--by-image]
+      Containers that need action, most urgent first. --by-image: one row per image,
+      i.e. per update or VEX statement.
 
-  kubectl vexr explain <ID> [-A | -n NAMESPACE] [--min-priority P2]
+  kubectl vexr explain <ID> [-n NAMESPACE] [--min-priority P2]
       Why a vulnerability (CVE, GHSA, …) has its priority, per affected container.
+      Searches all namespaces unless -n is given.
+
+  kubectl vexr explain <image> [-n NAMESPACE] [--min-priority P2]
+      What is in an image (e.g. ghcr.io/org/app:1.0): where it runs, which findings have a
+      fixed version (update or rebuild) and which do not (check, then suppress).
 
   kubectl vexr explain <kind>/<name> [-n NAMESPACE] [--min-priority P2]
       Context and findings of a workload, e.g. deploy/web, sts/db, ds/agent.
@@ -120,6 +127,7 @@ func runTop(args []string, out io.Writer) error {
 	c.bind(fs)
 	fs.StringVar(&opts.MinPriority, "min-priority", "P2", "least urgent priority to list (P1..P4)")
 	fs.IntVar(&opts.Limit, "limit", 0, "maximum number of rows (0: all)")
+	byImage := fs.Bool("by-image", false, "one row per image instead of per container")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -139,6 +147,9 @@ func runTop(args []string, out io.Writer) error {
 		return err
 	}
 	opts.ShowNamespace = ns == ""
+	if *byImage {
+		return cli.TopByImage(out, items, opts, style)
+	}
 	return cli.Top(out, items, opts, style)
 }
 
@@ -162,7 +173,7 @@ func runExplain(args []string, out io.Writer) error {
 		}
 	}
 	if fs.NArg() != 1 {
-		return errors.New("explain takes exactly one argument: a vulnerability ID or <kind>/<name>")
+		return errors.New("explain takes exactly one argument: a vulnerability ID, <kind>/<name> or an image")
 	}
 	arg := fs.Arg(0)
 	style, err := styleFor(c.color, out)
@@ -170,7 +181,7 @@ func runExplain(args []string, out io.Writer) error {
 		return err
 	}
 
-	if cli.IsWorkloadRef(arg) {
+	if !cli.IsImageRef(arg) && cli.IsWorkloadRef(arg) {
 		kind, name, err := cli.ParseWorkloadRef(arg)
 		if err != nil {
 			return err
@@ -186,9 +197,27 @@ func runExplain(args []string, out io.Writer) error {
 		return notFound(found, err)
 	}
 
-	items, _, err := list(c)
+	// A vulnerability is looked up cluster-wide unless -n names a namespace. Without the
+	// permission for that, the current namespace is searched.
+	search := c
+	if !c.allNamespaces && c.namespace == "" {
+		search.allNamespaces = true
+	}
+	items, ns, err := list(search)
+	if err != nil && search.allNamespaces && !c.allNamespaces && apierrors.IsForbidden(err) {
+		fmt.Fprintln(os.Stderr, "No permission to read all namespaces, searching the current namespace only.")
+		items, ns, err = list(c)
+	}
 	if err != nil {
 		return err
+	}
+	opts.Where = "in all namespaces"
+	if ns != "" {
+		opts.Where = "in namespace " + ns + " (-A searches all namespaces)"
+	}
+	if cli.IsImageRef(arg) {
+		found, err := cli.ExplainImage(out, items, arg, opts, style)
+		return notFound(found, err)
 	}
 	found, err := cli.ExplainFinding(out, items, strings.ToUpper(arg), opts, style)
 	return notFound(found, err)

@@ -34,7 +34,7 @@ func triageFixtures() []vexrv1alpha1.VulnerabilityAssessment {
 	brotli := vexrv1alpha1.Finding{ID: "CVE-2026-111497", Priority: "P3", Package: "brotli-libs"}
 	curl := vexrv1alpha1.Finding{ID: "CVE-2026-111497", Priority: "P3", Package: "libcurl"}
 	done := vexrv1alpha1.Finding{ID: "CVE-2026-0001", Priority: "P2", Package: "musl", Suppressed: true}
-	eol := vexrv1alpha1.Finding{ID: "EOSL-alpine-3.20", Kind: "end-of-life", Priority: "P3", Package: "alpine"}
+	eol := vexrv1alpha1.Finding{ID: "EOSL-alpine-3.20", Kind: "end-of-life", Priority: "P3", Package: "alpine", InstalledVersion: "3.20"}
 	return []vexrv1alpha1.VulnerabilityAssessment{
 		nginx("loki", "loki-gateway", "loki-gateway-1", digestA, xslt, brotli, curl, done, eol),
 		// rolling update: a second build of the same image

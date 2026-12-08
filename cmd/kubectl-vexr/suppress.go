@@ -22,6 +22,7 @@ const suppressUsage = `kubectl vexr suppress writes OpenVEX statements for findi
 
 Usage:
   kubectl vexr suppress <kind>/<name> [-n NAMESPACE] [-f FILE] [--min-priority P2]
+  kubectl vexr suppress <image> [-f FILE] [--min-priority P2] [--include-fixed]
   kubectl vexr suppress <ID> --justification <justification> [--impact TEXT] [-f FILE] [flags]
 
 With <kind>/<name> (e.g. deploy/web), the plugin asks: select the findings of the workload,
@@ -30,6 +31,10 @@ the preview. It suggests the scope: with a fix available only the build running 
 the statement lapses with the update, otherwise the tag. The preview lists every workload that
 runs the image, in all namespaces: the statement applies to all of them. Needs a terminal.
 --min-priority (default P2, or all) sets the least urgent findings offered.
+
+With <image> (e.g. ghcr.io/org/app:1.0, nginx:1.27; as kubectl vexr top --by-image shows it),
+the same dialog covers the image in all namespaces. It offers only findings without a fixed
+version: for the others, a newer or rebuilt image is the answer (--include-fixed offers them).
 
 With <ID>, everything is given as flags, for scripts:
 
@@ -89,7 +94,8 @@ func runSuppress(args []string, out io.Writer) error {
 	fl.BoolVar(&allImages, "all-images", false, "all images that have the vulnerability")
 	fl.StringVar(&o.Pin, "pin", cli.PinNone, "none, tag or digest")
 	fl.BoolVar(&noCluster, "no-cluster", false, "write the --image values without reading the cluster")
-	minPriority := fl.String("min-priority", "P2", "with <kind>/<name>: least urgent priority to offer (P1..P4 or all)")
+	minPriority := fl.String("min-priority", "P2", "with <kind>/<name> or <image>: least urgent priority to offer (P1..P4 or all)")
+	includeFixed := fl.Bool("include-fixed", false, "with <image>: also offer findings that have a fixed version")
 	if err := fl.Parse(args); err != nil {
 		return err
 	}
@@ -99,12 +105,15 @@ func runSuppress(args []string, out io.Writer) error {
 	if strings.TrimSpace(author) == "" {
 		author = gitUserName()
 	}
-	if cli.IsWorkloadRef(fl.Arg(0)) {
-		mp := strings.ToUpper(*minPriority)
-		if mp == "ALL" {
-			mp = ""
-		}
-		return runSuppressWorkload(fl, c, file, author, mp, fl.Arg(0), out)
+	mp := strings.ToUpper(*minPriority)
+	if mp == "ALL" {
+		mp = ""
+	}
+	switch arg := fl.Arg(0); {
+	case cli.IsImageRef(arg):
+		return runSuppressImage(fl, c, file, author, mp, *includeFixed, arg, out)
+	case cli.IsWorkloadRef(arg):
+		return runSuppressWorkload(fl, c, file, author, mp, arg, out)
 	}
 	o.ID = fl.Arg(0)
 	o.Now = time.Now().UTC().Truncate(time.Second)

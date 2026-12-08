@@ -75,11 +75,12 @@ func TestParseEditorText(t *testing.T) {
 }
 
 func TestSkippedNote(t *testing.T) {
-	if got := skippedNote(0, 0, 0, "P2"); got != "" {
+	if got := skippedNote(0, 0, 0, 0, "P2"); got != "" {
 		t.Errorf("got %q", got)
 	}
-	got := skippedNote(2, 1, 19, "P2")
-	for _, want := range []string{"19 findings below P2 hidden", "2 findings already suppressed", "end-of-life"} {
+	got := skippedNote(2, 1, 19, 5, "P2")
+	for _, want := range []string{"19 findings below P2", "2 findings already suppressed", "end of life",
+		"5 findings with a fixed version", "not offered:"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q missing in %q", want, got)
 		}

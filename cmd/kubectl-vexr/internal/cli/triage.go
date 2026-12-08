@@ -29,14 +29,24 @@ type Pick struct {
 // WorkloadPicks lists the unsuppressed vulnerabilities of a workload, most urgent first.
 // Findings that VEX does not cover (end-of-life) and suppressed ones are only counted.
 func WorkloadPicks(items []vexrv1alpha1.VulnerabilityAssessment, kind, name string) (picks []Pick, suppressed, endOfLife int, found bool) {
-	byKey := map[string]*Pick{}
-	pkgs := map[string]map[string]bool{}
+	var matched []*vexrv1alpha1.VulnerabilityAssessment
 	for i := range items {
 		as := &items[i].Assessment
-		if !strings.EqualFold(as.Workload.Kind, kind) || as.Workload.Name != name {
-			continue
+		if strings.EqualFold(as.Workload.Kind, kind) && as.Workload.Name == name {
+			matched = append(matched, &items[i])
 		}
-		found = true
+	}
+	picks, suppressed, endOfLife = picksOf(matched)
+	return picks, suppressed, endOfLife, len(matched) > 0
+}
+
+// picksOf collects the unsuppressed vulnerabilities of the given assessments, one pick per
+// image repository and ID.
+func picksOf(matched []*vexrv1alpha1.VulnerabilityAssessment) (picks []Pick, suppressed, endOfLife int) {
+	byKey := map[string]*Pick{}
+	pkgs := map[string]map[string]bool{}
+	for _, a := range matched {
+		as := &a.Assessment
 		repo := imageRepository(as.Image)
 		for j := range as.Findings {
 			f := &as.Findings[j]
@@ -79,7 +89,7 @@ func WorkloadPicks(items []vexrv1alpha1.VulnerabilityAssessment, kind, name stri
 		}
 		return a.Repository < b.Repository
 	})
-	return picks, suppressed, endOfLife, found
+	return picks, suppressed, endOfLife
 }
 
 // FilterPicks keeps the picks at least as urgent as minPriority ("" keeps all) and counts the others.

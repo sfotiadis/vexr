@@ -68,6 +68,7 @@ come from the controller's tags and say nothing about the plugin version.
 kubectl vexr top -A                          # all namespaces, P1 and P2
 kubectl vexr top -n shop --min-priority P3   # one namespace, down to P3
 kubectl vexr top -A --limit 10
+kubectl vexr top -A --by-image               # one row per image: the actual work
 ```
 
 Lists one row per container, ordered by the highest priority, then the number of P1 and P2
@@ -77,10 +78,63 @@ have different priorities in different pods, for example when a LoadBalancer onl
 the primary. `explain` always shows this resource. `--min-priority` (default `P2`) sets the least urgent priority that
 is still listed.
 
+The same image often runs in many containers, e.g. a database operator's images in every
+namespace. `--by-image` lists one row per image (repository and tag), which is usually one
+update or one VEX statement:
+
+```console
+$ kubectl vexr top -A --by-image
+IMAGE                 USED IN                     HIGHEST  P1  P2  P3  FIXED  EXPOSURE           TOP FINDINGS
+ghcr.io/acme/web:1.0  1 workload                  P1       1   0   4   1/1    internet-observed  CVE-2026-1111
+ghcr.io/acme/db:8.0   12 workloads, 6 namespaces  P2       0   1   9   0/1    cluster            CVE-2026-4444
+
+2 images in 13 containers, 1 P1 and 1 P2 findings. Each finding counts once per image. Details: kubectl vexr explain <CVE>
+```
+
+A vulnerability counts once per image, with its most urgent priority in any container.
+`FIXED` is how many of the listed findings have a fixed version in the distribution or project.
+That does not mean a newer upstream image already has it; `explain <image>` helps to decide.
+
+### `explain <image>`: what is in an image and what to do about it
+
+The step after `top --by-image`. The findings are split by what helps:
+
+```console
+$ kubectl vexr explain ghcr.io/acme/db:8.0
+ghcr.io/acme/db:8.0
+    runs in     2 workloads, 4 containers
+                shop/StatefulSet/db (db, 3 pods)
+                billing/StatefulSet/db (db)
+    exposure    cluster
+
+Fixed version exists (1)
+    The distribution or project has fixed these packages; the image does not have the fix yet.
+    Use a newer image if it contains the fixes, or rebuild this one with the package updates.
+    Check a newer image before switching: trivy image ghcr.io/acme/db:<newer tag>
+    Waiting for upstream: bridge with a time-limited exception (setPriority, until), not VEX.
+
+    PRIO  ID             PACKAGE    INSTALLED  FIXED   EPSS   KEV
+    P2    CVE-2026-4444  libc6 +3   2.36-9     2.36-10 0.012  -
+
+No fix yet (1)
+    An update does not help. Check whether they apply to this image; if not:
+    kubectl vexr suppress ghcr.io/acme/db:8.0
+
+    PRIO  ID             PACKAGE    INSTALLED  FIXED   EPSS   KEV
+    P2    CVE-2026-5555  zlib1g     1.2.13     -       0.034  -
+```
+
+- An image is anything with a tag, a digest or a registry: `ghcr.io/org/app:1.0`, `nginx:1.27`,
+  `docker.io/org/app`, a shortened digest as `explain` shows it. `org/app` alone reads as
+  `<kind>/<name>`; add the tag or `docker.io/`.
+- It searches all namespaces unless `-n` is given. A finding counts once, with its most urgent
+  priority in any container; `explain <ID>` shows it per container.
+- An operating system past its end of life is named at the top: rebuild on a supported base.
+
 ### `explain <ID>`: why a vulnerability has its priority
 
 ```console
-$ kubectl vexr explain CVE-2026-1111 -A
+$ kubectl vexr explain CVE-2026-1111
 CVE-2026-1111  openssl: remote code execution
   severity CRITICAL (CVSS 9.8) · EPSS 0.943 · CISA KEV (ransomware) · actively exploited · attack vector network
 
@@ -169,6 +223,17 @@ Not active yet: commit and deploy the file (ConfigMap with label vexr.io/vex=tru
 - Nothing is written before the confirmation; `q` or Ctrl-C cancels at any point.
 - The author of a new file comes from `--author`, `VEXR_AUTHOR` or `git config user.name`.
 - It needs a terminal. In scripts, use `suppress <ID>` with flags.
+
+### `suppress <image>`: the same for every container of an image
+
+```sh
+kubectl vexr suppress ghcr.io/acme/db:8.0 -f vex/db.json
+```
+
+The same dialog as for a workload, over the image in all namespaces. It offers only findings
+**without** a fixed version; for the others, a newer or rebuilt image is the answer
+(`--include-fixed` offers them anyway, e.g. for a finding that does not apply while the update
+is pending). The preview lists every workload that runs the image.
 
 ### `suppress <ID>`: record that a finding does not apply
 
@@ -267,7 +332,7 @@ The `vexr_vex_statements` metric shows how many statements are loaded, and
 | Flag | Default | Description |
 |---|---|---|
 | `-n`, `--namespace` | namespace of the kubeconfig context | namespace to read |
-| `-A`, `--all-namespaces` | `false` | read all namespaces (not for `explain <kind>/<name>`) |
+| `-A`, `--all-namespaces` | `false` | read all namespaces (not for `explain <kind>/<name>`). `explain <ID>` searches all namespaces unless `-n` is given; without the permission for that, it searches the current namespace and says so |
 | `--context` | current context | kubeconfig context |
 | `--kubeconfig` | `$KUBECONFIG`, `~/.kube/config` | kubeconfig file |
 | `--color` | `auto` | `auto`, `always` or `never`; `auto` colors only terminals and honors `NO_COLOR` |
