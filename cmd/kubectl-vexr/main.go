@@ -24,12 +24,6 @@ import (
 	"github.com/sfotiadis/vexr/cmd/kubectl-vexr/internal/cli"
 )
 
-// Set at build time via -ldflags "-X main.version=… -X main.commit=…".
-var (
-	version = "dev"
-	commit  = "unknown"
-)
-
 const usage = `kubectl vexr shows the prioritized vulnerability assessments written by vexr.
 
 Usage:
