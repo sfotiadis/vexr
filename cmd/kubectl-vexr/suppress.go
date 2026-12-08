@@ -18,10 +18,20 @@ import (
 	"github.com/sfotiadis/vexr/internal/vex"
 )
 
-const suppressUsage = `kubectl vexr suppress writes an OpenVEX statement for a vulnerability.
+const suppressUsage = `kubectl vexr suppress writes OpenVEX statements for findings that do not apply.
 
 Usage:
+  kubectl vexr suppress <kind>/<name> [-n NAMESPACE] [-f FILE] [--min-priority P2]
   kubectl vexr suppress <ID> --justification <justification> [--impact TEXT] [-f FILE] [flags]
+
+With <kind>/<name> (e.g. deploy/web), the plugin asks: select the findings of the workload,
+pick a justification and write an explanation for each ($VISUAL or $EDITOR if set), then check
+the preview. It suggests the scope: with a fix available only the build running now, so that
+the statement lapses with the update, otherwise the tag. The preview lists every workload that
+runs the image, in all namespaces: the statement applies to all of them. Needs a terminal.
+--min-priority (default P2, or all) sets the least urgent findings offered.
+
+With <ID>, everything is given as flags, for scripts:
 
 The plugin looks up the images that have the vulnerability in the assessments of the cluster
 (-n / -A, optionally --workload). A vulnerability may be exploitable in one image and not in
@@ -42,7 +52,7 @@ Flags:
                                vulnerable_code_cannot_be_controlled_by_adversary,
                                inline_mitigations_already_exist
       --impact string          impact statement: why the vulnerability does not apply
-      --author string          document author for a new file (default $VEXR_AUTHOR)
+      --author string          document author for a new file (default $VEXR_AUTHOR, else git config user.name)
       --workload kind/name     only images of this workload, e.g. deploy/web
       --image strings          only these images (repeatable): registry/repo, registry/repo:tag,
                                registry/prefix/*, or a pkg:oci URL
@@ -79,11 +89,22 @@ func runSuppress(args []string, out io.Writer) error {
 	fl.BoolVar(&allImages, "all-images", false, "all images that have the vulnerability")
 	fl.StringVar(&o.Pin, "pin", cli.PinNone, "none, tag or digest")
 	fl.BoolVar(&noCluster, "no-cluster", false, "write the --image values without reading the cluster")
+	minPriority := fl.String("min-priority", "P2", "with <kind>/<name>: least urgent priority to offer (P1..P4 or all)")
 	if err := fl.Parse(args); err != nil {
 		return err
 	}
 	if fl.NArg() != 1 {
-		return errors.New("suppress takes exactly one argument: the vulnerability ID (see kubectl vexr suppress --help)")
+		return errors.New("suppress takes exactly one argument: <kind>/<name> or a vulnerability ID (see kubectl vexr suppress --help)")
+	}
+	if strings.TrimSpace(author) == "" {
+		author = gitUserName()
+	}
+	if cli.IsWorkloadRef(fl.Arg(0)) {
+		mp := strings.ToUpper(*minPriority)
+		if mp == "ALL" {
+			mp = ""
+		}
+		return runSuppressWorkload(fl, c, file, author, mp, fl.Arg(0), out)
 	}
 	o.ID = fl.Arg(0)
 	o.Now = time.Now().UTC().Truncate(time.Second)
@@ -107,18 +128,12 @@ func runSuppress(args []string, out io.Writer) error {
 	}
 
 	// Read the existing file first, so that a wrong path fails before the cluster is asked.
-	var existing []byte
-	if file != "" {
-		data, err := os.ReadFile(file)
-		switch {
-		case err == nil && strings.TrimSpace(string(data)) != "":
-			existing = data
-		case err != nil && !errors.Is(err, fs.ErrNotExist):
-			return err
-		}
+	existing, err := readExisting(file)
+	if err != nil {
+		return err
 	}
 	if existing == nil && strings.TrimSpace(author) == "" {
-		return errors.New("a new OpenVEX document needs an author: set --author or VEXR_AUTHOR (e.g. \"Platform Team <platform@example.com>\")")
+		return errors.New("a new OpenVEX document needs an author: set --author, VEXR_AUTHOR or git config user.name")
 	}
 
 	var plan cli.SuppressPlan
@@ -148,7 +163,6 @@ func runSuppress(args []string, out io.Writer) error {
 	var (
 		doc      []byte
 		replaced bool
-		err      error
 	)
 	if existing != nil {
 		doc, replaced, err = vexdoc.AddStatement(existing, o.Now, plan.Statement)
@@ -167,15 +181,52 @@ func runSuppress(args []string, out io.Writer) error {
 		printSummary(plan, "", false)
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
-		return err
-	}
-	// The file is meant to be committed to a repository, so it is world-readable.
-	if err := os.WriteFile(file, doc, 0o644); err != nil { //nolint:gosec // see above
+	if err := writeVEXFile(file, doc); err != nil {
 		return err
 	}
 	printSummary(plan, file, replaced)
 	return nil
+}
+
+// readExisting reads an OpenVEX file; nil if there is none yet (or it is empty).
+func readExisting(file string) ([]byte, error) {
+	if file == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(file)
+	switch {
+	case err == nil && strings.TrimSpace(string(data)) != "":
+		return data, nil
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return nil, err
+	}
+	return nil, nil
+}
+
+// writeVEXFile replaces the file in one step (temporary file and rename), so that an
+// interruption never leaves half a document behind.
+func writeVEXFile(file string, doc []byte) error {
+	dir := filepath.Dir(file)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".kubectl-vexr-*.json")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(doc); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	// The file is meant to be committed to a repository, so it is world-readable.
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil { //nolint:gosec // see above
+		return err
+	}
+	return os.Rename(tmp.Name(), file)
 }
 
 // chooseImages decides which images go into the statement. Taking all of them silently

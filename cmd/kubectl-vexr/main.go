@@ -14,11 +14,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-logr/logr"
 	"github.com/spf13/pflag"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	vexrv1alpha1 "github.com/sfotiadis/vexr/api/v1alpha1"
 	"github.com/sfotiadis/vexr/cmd/kubectl-vexr/internal/cli"
@@ -52,6 +54,9 @@ Common flags:
 `
 
 func main() {
+	// controller-runtime warns with a stack trace when no logger is set 30 s after start,
+	// which an interactive suppress easily exceeds. The plugin reports errors itself.
+	ctrllog.SetLogger(logr.Discard())
 	err := run(os.Args[1:], os.Stdout)
 	switch {
 	case err == nil, errors.Is(err, pflag.ErrHelp):

@@ -125,6 +125,51 @@ several packages of a distribution (libc6, libc-bin, locales) is one row, e.g. `
 `explain <ID>` lists every package. The kubectl short names `deploy`, `sts`,
 `ds`, `rs`, `cj`, `job` and `po` are accepted.
 
+### `suppress <kind>/<name>`: choose findings of a workload and explain them
+
+The usual way: start from the workload, tick the findings that do not apply, and give a reason
+for each. The plugin asks for everything else.
+
+```console
+$ kubectl vexr suppress deploy/web -n shop -f vex/shop.json --min-priority P3
+shop/Deployment/web
+
+Select the findings that do not apply (space: select, a: all, enter: continue, q: cancel)
+> [x] P2  CVE-2026-1111  libssl3, openssl  fix available, KEV
+  [ ] P3  CVE-2026-2222  zlib              no fix
+
+CVE-2026-1111 · libssl3, openssl
+  Why does it not apply?
+  > vulnerable_code_not_in_execute_path
+  Explanation
+  > TLS is terminated by the ingress; the app never calls the affected function.
+
+CVE-2026-1111 · libssl3, openssl
+  applies to   ghcr.io/acme/web, this build only (sha256:4fc2248a1b2c…)
+  runs in      shop/Deployment/web
+
+Write 1 statement to vex/shop.json? [y/N] y
+Wrote 1 statement to vex/shop.json
+  CVE-2026-1111  not_affected  (libssl3, openssl)
+Not active yet: commit and deploy the file (ConfigMap with label vexr.io/vex=true or vex.files).
+```
+
+- **Explanation:** written in `$VISUAL` or `$EDITOR` if set (lines starting with `#` are
+  ignored), otherwise on one line. It becomes the `impact_statement`; an empty one cancels.
+- **Scope:** suggested, not asked. With a fix available, the statement covers only the build
+  running now, so that it lapses with the update. Without a fix, it covers the tag. Without a
+  usable tag (none or `latest`) the preview warns.
+- **runs in:** the statement applies to the image, wherever it runs. The preview therefore lists
+  every workload with that image, in all namespaces. Confirm only if the explanation holds for
+  all of them; otherwise fix the image instead.
+- `--min-priority` (default `P2`, like `explain`) hides less urgent findings; the header counts
+  them. `--min-priority all` offers everything.
+- Findings already suppressed and end-of-life findings (handled with
+  [exceptions](../../docs/concept.md#end-of-life-findings), not VEX) are not offered.
+- Nothing is written before the confirmation; `q` or Ctrl-C cancels at any point.
+- The author of a new file comes from `--author`, `VEXR_AUTHOR` or `git config user.name`.
+- It needs a terminal. In scripts, use `suppress <ID>` with flags.
+
 ### `suppress <ID>`: record that a finding does not apply
 
 `suppress` writes an [OpenVEX](https://openvex.dev) statement. The images and packages are
@@ -143,7 +188,7 @@ Running now in 1 container(s):
 ```
 
 - Without `-f`, the document is printed to stdout (the summary goes to stderr).
-- With `-f`, a new file is created (it needs `--author` or `VEXR_AUTHOR`), or the statement
+- With `-f`, a new file is created (it needs `--author`, `VEXR_AUTHOR` or `git config user.name`), or the statement
   is added to the existing document. A statement for the same ID and the same images is
   replaced. Other fields, their order and statements written by other tools are kept;
   `version` is incremented and `last_updated` is set, so the diff stays small.
@@ -155,7 +200,8 @@ Running now in 1 container(s):
   another, so the statement only covers images you chose:
   - one image has the vulnerability: it is used;
   - several images: `--image` selects some (`registry/repo`, `registry/repo:tag`,
-    `registry/prefix/*` or a `pkg:oci/…` URL; repeatable), `--all-images` takes all of them.
+    `registry/prefix/*` or a `pkg:oci/…` URL; repeatable; a shortened digest as `explain` shows
+    it works too), `--all-images` takes all of them.
     Without either, the plugin lists the images with their containers and asks in a terminal;
     in a script it stops with the list. An `--image` that matches nothing is an error.
 
@@ -246,7 +292,9 @@ Containers that are running but not scanned have no assessment. The
 ## Permissions
 
 The plugin needs `get` and `list` on `vulnerabilityassessments.vexr.io`, for `-A` cluster-wide.
-`suppress` needs the same: it writes files, never to the cluster.
+`suppress` needs the same: it writes files, never to the cluster. For the preview of
+`suppress <kind>/<name>` it also lists cluster-wide; without that permission it checks only
+the namespace and says so.
 For example, for a team that should see its own namespace:
 
 ```yaml
