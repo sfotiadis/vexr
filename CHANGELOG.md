@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/sfotiadis/vexr/compare/v0.2.0...v0.2.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/spf13/pflag to v1.1.0 ([#18](https://github.com/sfotiadis/vexr/issues/18)) ([869ea8c](https://github.com/sfotiadis/vexr/commit/869ea8c7eca295e9ee7261bf229bb624bea47c9c))
+
 ## [0.2.0](https://github.com/sfotiadis/vexr/compare/v0.1.3...v0.2.0) (2026-12-08)
 
 
