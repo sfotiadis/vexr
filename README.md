@@ -41,17 +41,25 @@ bar-nginx    Deployment   web        nginx       P1        1    0    4    112   
 - [docs/config.example.yaml](docs/config.example.yaml): all configuration options with defaults
 - [docs/alerting.md](docs/alerting.md): metrics, PrometheusRule, Alertmanager routing, VEX
 - [docs/deployment.md](docs/deployment.md): image, flags and deployment notes
+- [cmd/kubectl-vexr/README.md](cmd/kubectl-vexr/README.md): `kubectl vexr` plugin: installation, usage, VEX files
 
 ## Installation
 
 Helm chart: [crulabs/charts/vexr](https://github.com/crulabs/charts/tree/main/vexr)
 (`oci://ghcr.io/crulabs/charts/vexr`), image: `ghcr.io/sfotiadis/vexr`.
 
+## kubectl plugin
+
+`kubectl vexr top -A` lists the containers that need action, `kubectl vexr explain <CVE>` shows
+why a finding has its priority, and `kubectl vexr suppress <CVE> -f vex/team.json` writes an
+OpenVEX statement for the images in the cluster. The plugin is released separately
+(tags `kubectl-vexr-v…`); installation and usage: [cmd/kubectl-vexr/README.md](cmd/kubectl-vexr/README.md).
+
 ## Development
 
 ```sh
 make test        # unit and integration tests
-make build       # bin/vexr
+make build       # bin/vexr and bin/kubectl-vexr
 make generate    # DeepCopy code (after changes to api/ or internal/trivy/)
 make manifests   # CRD and ClusterRole into config/
 golangci-lint run ./...                # lint (configuration: .golangci.yml)
@@ -67,11 +75,17 @@ go run ./cmd/vexr --config=hack/config.local.yaml --zap-log-level=debug
 | Workflow | Runs on | What it does |
 |---|---|---|
 | [ci](.github/workflows/ci.yaml) | pull requests, `main`, weekly | tests with the race detector, golangci-lint, govulncheck, generated files up to date, Docker build (amd64/arm64) |
-| [release](.github/workflows/release.yaml) | push to `main` | [release-please](https://github.com/googleapis/release-please) maintains a release pull request (version + `CHANGELOG.md`) from the Conventional Commits. After merging it: tag, GitHub release, image pushed to GHCR, cosign signature, SBOM and provenance |
+| [release](.github/workflows/release.yaml) | push to `main` | [release-please](https://github.com/googleapis/release-please) maintains a release pull request (version + `CHANGELOG.md`) from the Conventional Commits. After merging it: tag, GitHub release, image pushed to GHCR, cosign signature, SBOM and provenance; for a plugin release, signed `kubectl-vexr` binaries |
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org): `feat:` → minor,
 `fix:` → patch, `feat!:`/`BREAKING CHANGE` → major (minor before 1.0). Releases are never created by
 hand, only by merging the release pull request.
+
+The repository has two release-please components with their own versions, tags and changelogs:
+the controller (`.`, tags `v…`, [CHANGELOG.md](CHANGELOG.md)) and the kubectl plugin
+(`cmd/kubectl-vexr`, tags `kubectl-vexr-v…`, [its changelog](cmd/kubectl-vexr/CHANGELOG.md)).
+A commit goes to the component whose files it changes; a commit that only touches
+`cmd/kubectl-vexr/` does not appear in the controller's changelog.
 
 [Renovate](renovate.json) updates Go modules, base images, actions and tools. Updates that end up in
 the image (Go modules, base images) are committed as `fix(deps):` and therefore create a patch release.
@@ -81,6 +95,7 @@ the image (Go modules, base images) are committed as `fix(deps):` and therefore 
 ```
 api/v1alpha1/            VulnerabilityAssessment API
 cmd/vexr/                entry point
+cmd/kubectl-vexr/        kubectl plugin (own release, see its README)
 config/                  generated CRD and ClusterRole
 internal/config/         configuration model, defaults, hot reload
 internal/engine/         evaluation loop, deduplication, assessments
