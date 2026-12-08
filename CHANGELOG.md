@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/sfotiadis/vexr/compare/v0.1.3...v0.2.0) (2026-12-08)
+
+
+### Features
+
+* report images on an operating system past its end of life ([aff329f](https://github.com/sfotiadis/vexr/commit/aff329fa68ab283e2bb0d90faf68b8bccb3be8ec))
+
 ## [0.1.3](https://github.com/sfotiadis/vexr/compare/v0.1.2...v0.1.3) (2026-12-01)
 
 
