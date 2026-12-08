@@ -65,6 +65,9 @@ type ExplainOptions struct {
 	// MinPriority is the least urgent priority shown (P1..P4); empty shows all findings.
 	// kubectl-vexr defaults to P2.
 	MinPriority string
+	// Where says where the assessments were read, e.g. "in namespace shop", for the message
+	// when the vulnerability is not found.
+	Where string
 }
 
 // shows reports whether a finding of priority p is shown.
@@ -95,7 +98,11 @@ func ExplainFinding(w io.Writer, items []vexrv1alpha1.VulnerabilityAssessment, i
 		}
 	}
 	if len(hits) == 0 {
-		_, err := fmt.Fprintf(w, "%s is not listed in any of %d assessments.\n%s\n", id, len(items),
+		where := ""
+		if o.Where != "" {
+			where = " " + o.Where
+		}
+		_, err := fmt.Fprintf(w, "%s is not listed in any of %d assessments%s.\n%s\n", id, len(items), where,
 			s.Dim("Assessments only list the priorities in assessments.includePriorities (default P1-P3) "+
 				"and at most assessments.maxFindings findings per container."))
 		return false, err

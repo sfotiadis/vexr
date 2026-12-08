@@ -64,8 +64,9 @@ type Candidate struct {
 	Packages   []string
 	Containers []string
 
-	aliases []string
-	targets []vex.Target
+	repository string
+	aliases    []string
+	targets    []vex.Target
 }
 
 // FindCandidates lists the images in the assessments that have the vulnerability, one per
@@ -77,7 +78,7 @@ func FindCandidates(items []vexrv1alpha1.VulnerabilityAssessment, o SuppressOpti
 		return nil, err
 	}
 	type acc struct {
-		image                         string
+		image, repository             string
 		packages, containers, aliases map[string]bool
 		targets                       []vex.Target
 	}
@@ -100,7 +101,7 @@ func FindCandidates(items []vexrv1alpha1.VulnerabilityAssessment, o SuppressOpti
 			pid := productID(as.Image, o.Pin)
 			c := byProduct[pid]
 			if c == nil {
-				c = &acc{image: displayImage(as.Image, o.Pin),
+				c = &acc{image: displayImage(as.Image, o.Pin), repository: imageRepository(as.Image),
 					packages: map[string]bool{}, containers: map[string]bool{}, aliases: map[string]bool{}}
 				byProduct[pid] = c
 			}
@@ -131,7 +132,7 @@ func FindCandidates(items []vexrv1alpha1.VulnerabilityAssessment, o SuppressOpti
 		c := byProduct[pid]
 		out = append(out, Candidate{
 			Product: pid, Image: c.image, Packages: sortedKeys(c.packages),
-			Containers: sortedKeys(c.containers), aliases: sortedKeys(c.aliases), targets: c.targets,
+			Containers: sortedKeys(c.containers), repository: c.repository, aliases: sortedKeys(c.aliases), targets: c.targets,
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Image < out[j].Image })
@@ -140,6 +141,7 @@ func FindCandidates(items []vexrv1alpha1.VulnerabilityAssessment, o SuppressOpti
 
 // FilterCandidates keeps the candidates whose image matches one of the patterns: an image
 // reference (registry/repo, repo:tag, repo@digest), a prefix ending in * or a pkg:oci URL.
+// A shortened digest, as explain shows it, matches the digests it is a prefix of.
 // Every pattern must match at least one candidate, so that a typo is not silently ignored.
 func FilterCandidates(cs []Candidate, patterns []string) ([]Candidate, error) {
 	keep := make([]bool, len(cs))
@@ -148,7 +150,7 @@ func FilterCandidates(cs []Candidate, patterns []string) ([]Candidate, error) {
 		hit := false
 		for i, c := range cs {
 			for _, t := range c.targets {
-				if vex.ProductMatches(p, t) {
+				if vex.ProductMatches(expandDigest(p, t.Digest), t) {
 					keep[i], hit = true, true
 					break
 				}
@@ -165,6 +167,21 @@ func FilterCandidates(cs []Candidate, patterns []string) ([]Candidate, error) {
 		}
 	}
 	return out, nil
+}
+
+// expandDigest replaces a shortened digest in an image reference (repo@sha256:b5047b9b7684)
+// by the full digest it is a prefix of, so that a value copied from explain works.
+func expandDigest(ref, full string) string {
+	if strings.HasPrefix(ref, "pkg:") {
+		return ref
+	}
+	name, digest, ok := strings.Cut(ref, "@")
+	algo, hex, _ := strings.Cut(digest, ":")
+	if !ok || full == "" || len(hex) < 7 || len(digest) >= len(full) ||
+		!strings.HasPrefix(strings.ToLower(full), strings.ToLower(algo+":"+hex)) {
+		return ref
+	}
+	return name + "@" + full
 }
 
 // ListCandidates renders numbered candidates with their packages and containers.
