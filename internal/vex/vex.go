@@ -244,6 +244,10 @@ func statementMatches(st Statement, t Target) bool {
 	return false
 }
 
+// ProductMatches reports whether a product ID (image reference, prefix or pkg:oci URL)
+// matches the image of a target, as for a statement.
+func ProductMatches(id string, t Target) bool { return productMatches(id, t) }
+
 // productMatches matches a product ID against the image. Supported forms:
 //   - pkg:oci/<name>@<digest>?repository_url=<registry/repo>&tag=<tag>
 //   - registry/repo, registry/repo:tag, registry/repo@sha256:…, registry/prefix/*

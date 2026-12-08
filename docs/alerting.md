@@ -199,7 +199,7 @@ Three options, depending on the intent:
 | Intent | Means |
 |---|---|
 | Quiet for a while (e.g. a maintenance window) | Alertmanager silence |
-| "Does not affect us" (code not reachable, component not present, …) | OpenVEX document in a ConfigMap labeled `vexr.io/vex=true` |
+| "Does not affect us" (code not reachable, component not present, …) | OpenVEX document in a ConfigMap labeled `vexr.io/vex=true`, written with [`kubectl vexr suppress`](../cmd/kubectl-vexr/README.md#suppress-id-record-that-a-finding-does-not-apply) |
 | Risk deliberately accepted or priority assessed differently, optionally time-limited | `exceptions` in the vexr configuration (`suppress` or `setPriority`, with `until`) |
 
 Example VEX ConfigMap:
@@ -236,4 +236,4 @@ data:
 Supported product identifiers: `pkg:oci/…` (with `repository_url`, optionally the digest as version
 and `tag`), image references (`ghcr.io/org/app`, `…:tag`, `…@sha256:…`), prefixes with `*`
 (`ghcr.io/org/*`) and `*` for all images. Subcomponents are matched against the package PURL from the
-Trivy report. The statuses `not_affected` and `fixed` suppress the finding.
+Trivy report, or, if they are not a PURL, against the package name (`openssl`). The statuses `not_affected` and `fixed` suppress the finding.

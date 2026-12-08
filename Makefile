@@ -14,10 +14,11 @@ manifests:
 	$(CONTROLLER_GEN) crd paths=./api/... output:crd:artifacts:config=config/crd
 	$(CONTROLLER_GEN) rbac:roleName=vexr paths=./cmd/... paths=./internal/... output:rbac:artifacts:config=config/rbac
 
-## build: build the binary
+## build: build the controller and the kubectl plugin
 .PHONY: build
 build:
 	go build -o bin/vexr ./cmd/vexr
+	go build -o bin/kubectl-vexr ./cmd/kubectl-vexr
 
 ## test: run unit tests
 .PHONY: test
