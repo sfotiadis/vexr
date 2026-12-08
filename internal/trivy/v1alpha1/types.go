@@ -56,7 +56,20 @@ type Report struct {
 	UpdateTimestamp metav1.Time     `json:"updateTimestamp"`
 	Registry        Registry        `json:"registry"`
 	Artifact        Artifact        `json:"artifact"`
+	OS              OS              `json:"os,omitempty"`
 	Vulnerabilities []Vulnerability `json:"vulnerabilities"`
+}
+
+// OS is the operating system of the scanned image (empty for images without one, e.g.
+// distroless static images).
+type OS struct {
+	// Family is the distribution, e.g. debian, alpine, ubuntu.
+	Family string `json:"family,omitempty"`
+	// Name is the release, e.g. 11.7.
+	Name string `json:"name,omitempty"`
+	// EOSL is true if the release has reached its end of service life: the distribution
+	// publishes no more security updates for it.
+	EOSL bool `json:"eosl,omitempty"`
 }
 
 // Registry is the registry an image was pulled from.

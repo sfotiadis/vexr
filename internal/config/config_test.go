@@ -95,6 +95,7 @@ func TestParseErrors(t *testing.T) {
 		"bad priority":       "scoring: {defaultPriority: P9}",
 		"bad rule value":     "scoring: {rules: [{name: x, priority: P1, when: {exposure: [public]}}]}",
 		"duplicate rule":     "scoring: {rules: [{name: x, priority: P1}, {name: x, priority: P2}]}",
+		"bad rule kind":      "scoring: {rules: [{name: x, priority: P1, when: {kind: [eol]}}]}",
 		"exception action":   "exceptions: [{cve: CVE-1, action: ignore, reason: r}]",
 		"exception reason":   "exceptions: [{cve: CVE-1, action: suppress}]",
 		"exception date":     "exceptions: [{cve: CVE-1, action: suppress, reason: r, until: tomorrow}]",

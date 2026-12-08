@@ -17,7 +17,7 @@ labels of the metrics win. The Helm chart does this by default (`serviceMonitor.
 
 | Metric | Labels | Meaning |
 |---|---|---|
-| `vexr_finding` | `priority`, `namespace`, `workload_kind`, `workload`, `container`, `image`, `image_tag`, `cve`, `package`, `installed_version`, `fixed_version`, `cve_severity`, `kev`, `exploitation`, `attack_vector`, `exposure`, `title` | One finding (value always 1). Only priorities in `metrics.findingPriorities` (default P1, P2), at most `metrics.maxFindingSeries` series. |
+| `vexr_finding` | `priority`, `namespace`, `workload_kind`, `workload`, `container`, `image`, `image_tag`, `cve`, `package`, `installed_version`, `fixed_version`, `cve_severity`, `kev`, `exploitation`, `attack_vector`, `exposure`, `title`, `kind` | One finding (value always 1). `kind` is `vulnerability` or `end-of-life` (then `cve` is `EOSL-<os>-<release>`, `package` the OS family). Only priorities in `metrics.findingPriorities` (default P1, P2), at most `metrics.maxFindingSeries` series. |
 | `vexr_finding_epss` | identity labels as above (without `priority` etc.) | EPSS probability of an exported finding |
 | `vexr_findings` | `namespace`, `workload_kind`, `workload`, `priority` | Number of findings per workload and priority (all priorities, including 0) |
 | `vexr_findings_suppressed` | `namespace`, `workload_kind`, `workload` | Findings suppressed by VEX or exceptions |
@@ -55,7 +55,7 @@ spec:
     - name: vexr.findings
       rules:
         - alert: VexrP1Vulnerability
-          expr: vexr_finding{priority="P1"} == 1
+          expr: vexr_finding{priority="P1", kind="vulnerability"} == 1
           # Bridges short gaps, e.g. while Trivy recreates a report after its TTL.
           keep_firing_for: 30m
           labels:
@@ -72,7 +72,7 @@ spec:
             link: "https://nvd.nist.gov/vuln/detail/{{ $labels.cve }}"
 
         - alert: VexrP2Vulnerability
-          expr: vexr_finding{priority="P2"} == 1
+          expr: vexr_finding{priority="P2", kind="vulnerability"} == 1
           for: 1h
           keep_firing_for: 30m
           labels:
@@ -84,6 +84,20 @@ spec:
               exposure {{ $labels.exposure }}, exploitation {{ $labels.exploitation }}.
               Fix: {{ if $labels.fixed_version }}{{ $labels.fixed_version }}{{ else }}none available{{ end }}.
             link: "https://nvd.nist.gov/vuln/detail/{{ $labels.cve }}"
+
+        # Images on an operating system without security updates (P2 by default when reachable
+        # from the internet; P3 ones are counted in vexr_findings only).
+        - alert: VexrEndOfLifeImage
+          expr: vexr_finding{kind="end-of-life"} == 1
+          for: 1h
+          keep_firing_for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.package }} {{ $labels.installed_version }} is end of life in {{ $labels.namespace }}/{{ $labels.workload }}"
+            description: >-
+              Container {{ $labels.container }} ({{ $labels.image }}:{{ $labels.image_tag }}) runs on an operating
+              system without security updates, exposure {{ $labels.exposure }}. Rebuild on a supported base image.
 
         # Optional: one alert per workload for the next update cycle.
         - alert: VexrP3Backlog

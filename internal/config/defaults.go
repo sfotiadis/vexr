@@ -106,6 +106,19 @@ func DefaultRules() []Rule {
 			Priority:    P3,
 			When:        Match{Exploitation: []string{"active"}},
 		},
+		{
+			Name: "end-of-life-internet",
+			Description: "Operating system without security updates, reachable from the internet: " +
+				"new vulnerabilities stay unfixed and may not even be detected",
+			Priority: P2,
+			When:     Match{Kind: []string{KindEndOfLife}, Exposure: internetExposure()},
+		},
+		{
+			Name:        "end-of-life",
+			Description: "Operating system without security updates: move to a supported base image",
+			Priority:    P3,
+			When:        Match{Kind: []string{KindEndOfLife}},
+		},
 	}
 }
 
@@ -182,6 +195,7 @@ func Default() *Config {
 			},
 			Rules:           DefaultRules(),
 			DefaultPriority: P4,
+			EndOfLife:       true,
 		},
 		VEX: VEXConfig{
 			Enabled:           true,

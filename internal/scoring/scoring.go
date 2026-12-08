@@ -11,6 +11,7 @@ import (
 
 // Input contains all facts about a finding that rules can match on.
 type Input struct {
+	Kind            string // vulnerability (default when empty), end-of-life
 	Severity        string // CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN
 	Score           float64
 	HasScore        bool
@@ -71,8 +72,17 @@ func Evaluate(cfg *config.ScoringConfig, in Input) Result {
 func in(list []string, v string) bool { return len(list) == 0 || slices.Contains(list, v) }
 
 func matches(m config.Match, f Input) bool {
+	kind := f.Kind
+	if kind == "" {
+		kind = config.KindVulnerability
+	}
+	kinds := m.Kind
+	if len(kinds) == 0 {
+		kinds = []string{config.KindVulnerability}
+	}
 	switch {
-	case !in(m.Exploitation, f.Exploitation),
+	case !slices.Contains(kinds, kind),
+		!in(m.Exploitation, f.Exploitation),
 		!in(m.Exposure, f.Exposure),
 		!in(m.Severity, f.Severity),
 		!in(m.AttackVector, f.AttackVector),

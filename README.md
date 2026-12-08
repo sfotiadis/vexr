@@ -23,6 +23,8 @@ The assessment is based on:
   NetworkPolicies and Cilium policies and confirmed by observed Hubble flows
 - **Blast radius:** privileged containers, hostNetwork/hostPID, dangerous capabilities, hostPath
 - **Context:** fix available, namespace criticality (`vexr.io/criticality`)
+- **End of life:** images on an operating system without security updates (e.g. Debian 11) become a
+  finding of their own, P2 when reachable from the internet
 - **Exceptions:** OpenVEX documents and time-limited exceptions in the configuration
 - **Coverage:** running containers without a scan are reported, so "no findings" never hides "not scanned"
 

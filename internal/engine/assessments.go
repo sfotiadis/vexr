@@ -101,6 +101,9 @@ func toAPIFinding(f *Finding) vexrv1alpha1.Finding {
 		Exploitation: f.Exploitation, ExploitationData: f.ExploitationData, AttackVector: f.AttackVector, Title: f.Title,
 		Reasons: f.Reasons, Suppressed: f.Suppressed, SuppressedBy: f.SuppressedBy,
 	}
+	if f.Kind == config.KindEndOfLife {
+		out.Kind = f.Kind // empty for vulnerabilities, so that existing assessments do not change
+	}
 	if f.HasScore {
 		out.Score = strconv.FormatFloat(f.Score, 'f', 1, 64)
 	}

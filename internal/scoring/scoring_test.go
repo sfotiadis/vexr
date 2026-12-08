@@ -92,3 +92,33 @@ func TestSeverityFromScore(t *testing.T) {
 		}
 	}
 }
+
+// Rules without kind apply to vulnerabilities only, end-of-life rules only to end-of-life findings.
+func TestKind(t *testing.T) {
+	cfg := config.Default().Scoring
+
+	eol := Input{Kind: config.KindEndOfLife, Severity: "UNKNOWN", Exploitation: "none", AttackVector: "unknown",
+		Automatable: "unknown", TechnicalImpact: "unknown", Exposure: config.ExposureInternet,
+		EgressInternet: "unknown", BlastRadius: "normal", Criticality: "normal"}
+	if got := Evaluate(&cfg, eol); got.Priority != config.P2 || got.Rule != "end-of-life-internet" {
+		t.Errorf("internet: got %s/%s", got.Priority, got.Rule)
+	}
+	eol.Exposure = config.ExposureCluster
+	if got := Evaluate(&cfg, eol); got.Priority != config.P3 || got.Rule != "end-of-life" {
+		t.Errorf("cluster: got %s/%s", got.Priority, got.Rule)
+	}
+	eol.Criticality = "high"
+	if got := Evaluate(&cfg, eol); got.Priority != config.P2 {
+		t.Errorf("criticality high: got %s", got.Priority)
+	}
+
+	// A catch-all rule without kind must not swallow end-of-life findings.
+	cfg.Rules = append([]config.Rule{{Name: "everything", Priority: config.P1}}, cfg.Rules...)
+	eol.Criticality = "normal"
+	if got := Evaluate(&cfg, eol); got.Rule != "end-of-life" {
+		t.Errorf("rule without kind matched end-of-life: %s", got.Rule)
+	}
+	if got := Evaluate(&cfg, base()); got.Rule != "everything" {
+		t.Errorf("rule without kind must match vulnerabilities: %s", got.Rule)
+	}
+}

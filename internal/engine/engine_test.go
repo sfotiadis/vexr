@@ -383,3 +383,86 @@ func TestNoExploitationData(t *testing.T) {
 		}
 	}
 }
+
+// An image on an operating system past its end of service life becomes a finding of its own,
+// prioritized by exposure.
+func TestEndOfLife(t *testing.T) {
+	ctx := context.Background()
+	e, c := setup(t)
+	cfg := config.Default()
+	cfg.Exposure.NodePort = config.ExposureCluster
+	cfg.Exceptions = []config.Exception{
+		{CVE: "EOSL-debian-11.7", Namespace: "batch", Workload: "batch-postgres", Action: "suppress", Reason: "migration planned"},
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	e.Config = config.NewStaticHolder(cfg)
+	for _, key := range []client.ObjectKey{
+		{Namespace: "shop", Name: "replicaset-web-abc-nginx"},
+		{Namespace: "batch", Name: "pod-batch-postgres-1-postgres"},
+	} {
+		var r trivyv1alpha1.VulnerabilityReport
+		if err := c.Get(ctx, key, &r); err != nil {
+			t.Fatal(err)
+		}
+		r.Report.OS = trivyv1alpha1.OS{Family: "Debian", Name: "11.7", EOSL: true}
+		if err := c.Update(ctx, &r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.evaluate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	snap := e.Snapshot()
+
+	f := find(snap, "web", "EOSL-debian-11.7")
+	if f == nil || f.Kind != config.KindEndOfLife || f.Priority != config.P2 || f.Rule != "end-of-life-internet" ||
+		f.Package != "Debian" || f.InstalledVersion != "11.7" || f.ExploitationData != "" {
+		t.Fatalf("internet-exposed EOSL image: %+v", f)
+	}
+	if v := find(snap, "web", "CVE-2026-0001"); v == nil || v.Kind != config.KindVulnerability {
+		t.Errorf("vulnerability kind: %+v", v)
+	}
+
+	// Exceptions refer to the finding ID; the namespace criticality applies as for vulnerabilities.
+	var batch []*Finding
+	for _, g := range snap.Findings {
+		if g.Workload == "batch-postgres" && g.Kind == config.KindEndOfLife {
+			batch = append(batch, g)
+		}
+	}
+	if len(batch) != 1 || batch[0].Priority != config.P4 || batch[0].Rule != "end-of-life" || !batch[0].Suppressed {
+		t.Errorf("one finding (P3 shifted to P4), suppressed by the exception: %+v", batch)
+	}
+	for _, w := range snap.Workloads {
+		if w.NoExploitationData != 0 {
+			t.Errorf("%s: an EOSL finding must not count as missing exploitation data", w.Name)
+		}
+	}
+
+	web := &vexrv1alpha1.VulnerabilityAssessment{}
+	if err := c.Get(ctx, types.NamespacedName{Namespace: "shop", Name: "replicaset-web-abc-nginx"}, web); err != nil {
+		t.Fatal(err)
+	}
+	var api *vexrv1alpha1.Finding
+	for i, g := range web.Assessment.Findings {
+		switch {
+		case g.ID == "EOSL-debian-11.7":
+			api = &web.Assessment.Findings[i]
+		case g.Kind != "":
+			t.Errorf("vulnerability findings keep an empty kind: %+v", g)
+		}
+	}
+	if api == nil || api.Kind != config.KindEndOfLife || api.Priority != "P2" {
+		t.Errorf("assessment finding: %+v", api)
+	}
+
+	cfg.Scoring.EndOfLife = false
+	if err := e.evaluate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f := find(e.Snapshot(), "web", "EOSL-debian-11.7"); f != nil {
+		t.Errorf("scoring.endOfLife=false must not create findings: %+v", f)
+	}
+}

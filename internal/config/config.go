@@ -68,8 +68,17 @@ const (
 	ExposureIsolated = "isolated"
 )
 
+// Kinds of findings.
+const (
+	// KindVulnerability is a vulnerability reported by Trivy.
+	KindVulnerability = "vulnerability"
+	// KindEndOfLife is an image whose operating system has reached its end of service life.
+	KindEndOfLife = "end-of-life"
+)
+
 // Enumerations used by rules and the scorer.
 var (
+	KindValues           = []string{KindVulnerability, KindEndOfLife}
 	ExposureValues       = []string{ExposureInternetObserved, ExposureInternet, ExposureNetworkObserved, ExposureNetwork, ExposureCluster, ExposureIsolated}
 	ExploitationValues   = []string{"active", "poc", "none"}
 	SeverityValues       = []string{"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"}
@@ -268,6 +277,9 @@ type ScoringConfig struct {
 	Rules []Rule `json:"rules"`
 	// DefaultPriority applies if no rule matches.
 	DefaultPriority Priority `json:"defaultPriority"`
+	// EndOfLife reports every image whose operating system has reached its end of service
+	// life (Trivy's eosl flag) as a finding of kind end-of-life.
+	EndOfLife bool `json:"endOfLife"`
 }
 
 // CriticalityConfig reads a namespace label to adjust priorities.
@@ -298,6 +310,10 @@ type Rule struct {
 // Match is a set of conditions. All set conditions must match (AND); list values match
 // if the value is one of the list entries (OR).
 type Match struct {
+	// Kind is the kind of finding (vulnerability, end-of-life). A rule without kind applies
+	// to vulnerabilities only, so that rules written for vulnerabilities never match an
+	// end-of-life finding by accident.
+	Kind              []string `json:"kind,omitempty"`
 	Exploitation      []string `json:"exploitation,omitempty"`
 	Exposure          []string `json:"exposure,omitempty"`
 	Severity          []string `json:"severity,omitempty"`
@@ -494,6 +510,7 @@ func (c *Config) Validate() error {
 			got     []string
 			allowed []string
 		}{
+			"kind":             {r.When.Kind, KindValues},
 			"exploitation":     {r.When.Exploitation, ExploitationValues},
 			"exposure":         {r.When.Exposure, ExposureValues},
 			"severity":         {r.When.Severity, SeverityValues},

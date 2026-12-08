@@ -35,6 +35,7 @@ type tracked struct {
 	resourceNS      string
 	container       string
 	image           Image
+	os              trivyv1alpha1.OS
 	vulns           []trivyv1alpha1.Vulnerability
 	lastSeen        time.Time
 	stale           bool
@@ -61,6 +62,9 @@ type Finding struct {
 	Container    string
 	Image        Image
 
+	// Kind is config.KindVulnerability or config.KindEndOfLife.
+	Kind string
+	// CVE is the vulnerability ID, or EOSL-<os>-<release> for an end-of-life finding.
 	CVE string
 	// Aliases are the CVE IDs of a non-CVE ID (GHSA, GO, …), resolved via OSV.
 	Aliases          []string

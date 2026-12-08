@@ -102,6 +102,9 @@ func (e *Engine) evaluate(ctx context.Context) error {
 		for i := range t.vulns {
 			rr.Findings = append(rr.Findings, e.evaluateFinding(cfg, t, w, &wc, &t.vulns[i], start))
 		}
+		if cfg.Scoring.EndOfLife && t.os.EOSL {
+			rr.Findings = append(rr.Findings, evaluateEndOfLife(cfg, t, w, &wc, start))
+		}
 		results = append(results, rr)
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].Key.String() < results[j].Key.String() })
@@ -176,6 +179,7 @@ func parseReport(r *trivyv1alpha1.VulnerabilityReport) *tracked {
 			Tag:        r.Report.Artifact.Tag,
 			Digest:     r.Report.Artifact.Digest,
 		},
+		os: r.Report.OS,
 		// Copy: the list was read from the cache without deep copy.
 		vulns: slices.Clone(r.Report.Vulnerabilities),
 	}
@@ -288,7 +292,7 @@ func (e *Engine) evaluateFinding(cfg *config.Config, t *tracked, w *workload.Wor
 	v *trivyv1alpha1.Vulnerability, now time.Time) *Finding {
 	f := &Finding{
 		Namespace: w.Namespace, WorkloadKind: w.Owner.Kind, Workload: w.Owner.Name,
-		Container: t.container, Image: t.image,
+		Container: t.container, Image: t.image, Kind: config.KindVulnerability,
 		CVE: feeds.NormalizeID(v.VulnerabilityID), Package: v.Resource,
 		InstalledVersion: v.InstalledVersion, FixedVersion: v.FixedVersion, PURL: v.PackagePURL, Title: v.Title,
 		Exposure: wc.Exposure, EgressInternet: wc.EgressInternet, BlastRadius: wc.BlastRadius, Criticality: wc.Criticality,

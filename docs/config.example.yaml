@@ -125,8 +125,12 @@ scoring:
     hostPathIsHigh: true
     runAsRootIsHigh: false
   defaultPriority: P4
+  # Report images whose operating system has reached its end of service life (Trivy's eosl
+  # flag) as a finding of kind end-of-life, ID EOSL-<os>-<release> (e.g. EOSL-debian-11.7).
+  endOfLife: true
   # The first matching rule wins. All conditions of a rule must match; list values are OR.
-  # Conditions: exploitation [active,poc,none],
+  # Conditions: kind [vulnerability,end-of-life] (a rule without kind applies to
+  # vulnerabilities only), exploitation [active,poc,none],
   # exposure [internet-observed,internet,network-observed,network,cluster,isolated],
   # severity, attackVector [network,adjacent,local,physical,unknown], blastRadius [high,normal],
   # criticality, egressInternet [observed,not-observed,unknown], automatable [yes,no,unknown],
@@ -187,6 +191,14 @@ scoring:
       description: Actively exploited but the workload is isolated
       priority: P3
       when: {exploitation: [active]}
+    - name: end-of-life-internet
+      description: "Operating system without security updates, reachable from the internet: new vulnerabilities stay unfixed and may not even be detected"
+      priority: P2
+      when: {kind: [end-of-life], exposure: [internet-observed, internet]}
+    - name: end-of-life
+      description: "Operating system without security updates: move to a supported base image"
+      priority: P3
+      when: {kind: [end-of-life]}
 
 # Exceptions change the outcome for matching findings. Empty fields match everything;
 # image supports a trailing * as prefix match. Expired exceptions are ignored.

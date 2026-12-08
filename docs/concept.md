@@ -96,6 +96,7 @@ Checked against a real report (Trivy 0.76, operator with `report-ttl: 24h`):
 - Image: `report.registry.server`, `report.artifact.{repository,tag,digest}`
 - Findings: `vulnerabilityID`, `resource`, `installedVersion`, `fixedVersion`, `severity`, `score`,
   `title`, `packagePURL`
+- Operating system: `report.os.{family,name,eosl}`
 - Mapping: labels `trivy-operator.resource.{kind,name,namespace}`, `trivy-operator.container.name`
 
 Findings that shaped the design:
@@ -106,6 +107,8 @@ Findings that shaped the design:
   the score (`scoring.deriveSeverityFromScore`).
 - **Reports can belong to pods with foreign owners** (e.g. a CloudNativePG `Cluster`): owner
   resolution is generic. Several pods of one workload are deduplicated into one finding.
+- **`os.eosl: true`** for releases past their end of service life (e.g. Debian 11): the CVE list
+  alone does not show that the image gets no more fixes, see 6 (end-of-life findings).
 - **Report TTL:** deleted reports are still evaluated during `reports.deletionGracePeriod`
   (default 2 h) as long as the workload exists, so alerts do not resolve and fire again.
 
@@ -238,6 +241,8 @@ criticality is applied, then VEX and exceptions. Every assessment includes its r
 | 11 | `high-internet-remote` | HIGH ∧ internet* ∧ AV network, without exploitation data | **P3** |
 | 12 | `severe-fixable` | CRITICAL/HIGH ∧ fix available | **P3** |
 | 13 | `kev-isolated` | active (remaining, e.g. isolated) | **P3** |
+| 14 | `end-of-life-internet` | kind end-of-life ∧ internet* | **P2** |
+| 15 | `end-of-life` | kind end-of-life (remaining) | **P3** |
 | – | default | everything else | **P4** |
 
 `internet*` = `internet-observed` or `internet`, `network*` = `network-observed` or `network`.
@@ -264,6 +269,28 @@ in internally reachable services can be raised to P1 with an additional rule bef
 
 Note that `scoring.rules` replaces the whole default table, so copy the defaults from
 [config.example.yaml](config.example.yaml) and insert the rule.
+
+### End-of-life findings
+
+When Trivy marks the operating system of an image as past its end of service life
+(`report.os.eosl`), vexr adds a finding of kind `end-of-life` with the ID `EOSL-<os>-<release>`
+(e.g. `EOSL-debian-11.7`), package = OS family, installed version = release. Such an image gets no
+more security updates, and new vulnerabilities may no longer be tracked for the release, so a short
+CVE list is no reassurance.
+
+Rules select findings by `when.kind` (`vulnerability`, `end-of-life`); a rule without `kind` applies
+to vulnerabilities only, so existing custom rules keep their meaning. The default is P2 when the
+workload is reachable from the internet, otherwise P3; namespace criticality applies as usual.
+Raise it, e.g. to P1 for internet-facing workloads:
+
+```yaml
+- name: end-of-life-internet
+  priority: P1
+  when: {kind: [end-of-life], exposure: [internet-observed, internet]}
+```
+
+Exceptions work with the ID (`cve: EOSL-debian-11.7`); VEX does not apply, it makes statements
+about vulnerabilities. `scoring.endOfLife: false` disables these findings.
 
 ## 7. Output
 

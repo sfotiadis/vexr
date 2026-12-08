@@ -18,7 +18,7 @@ const ns = "vexr"
 
 var (
 	identityLabels = []string{"namespace", "workload_kind", "workload", "container", "image", "image_tag", "cve", "package", "installed_version"}
-	findingLabels  = append(slices.Clone(identityLabels), "priority", "fixed_version", "cve_severity", "kev", "exploitation", "attack_vector", "exposure", "title")
+	findingLabels  = append(slices.Clone(identityLabels), "priority", "fixed_version", "cve_severity", "kev", "exploitation", "attack_vector", "exposure", "title", "kind")
 	workloadLabels = []string{"namespace", "workload_kind", "workload"}
 )
 
@@ -119,8 +119,12 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 		if cfg.IncludeTitle {
 			title = truncate(f.Title, cfg.TitleMaxLength)
 		}
+		kind := f.Kind
+		if kind == "" {
+			kind = config.KindVulnerability
+		}
 		gauge(c.finding, 1, append(slices.Clone(id),
-			string(f.Priority), f.FixedVersion, f.Severity, boolStr(f.KEV), f.Exploitation, f.AttackVector, f.Exposure, title)...)
+			string(f.Priority), f.FixedVersion, f.Severity, boolStr(f.KEV), f.Exploitation, f.AttackVector, f.Exposure, title, kind)...)
 		if f.HasEPSS {
 			gauge(c.findingEPSS, f.EPSS, id...)
 		}
