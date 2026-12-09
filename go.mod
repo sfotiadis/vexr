@@ -1,6 +1,6 @@
 module github.com/sfotiadis/vexr
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/cilium/cilium v1.20.5
