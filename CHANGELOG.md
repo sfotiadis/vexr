@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.2](https://github.com/sfotiadis/vexr/compare/v0.2.1...v0.2.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** update go to v1.27.5 ([#22](https://github.com/sfotiadis/vexr/issues/22)) ([5aa593f](https://github.com/sfotiadis/vexr/commit/5aa593fd89f1f84f7308600e22b19eda30ff3e27))
+* **deps:** update kubernetes to v0.37.4 ([#25](https://github.com/sfotiadis/vexr/issues/25)) ([0507154](https://github.com/sfotiadis/vexr/commit/050715449c0f32602ff044583e059441ddab5881))
+* **deps:** update module golang.org/x/term to v0.49.0 ([#31](https://github.com/sfotiadis/vexr/issues/31)) ([8a245f8](https://github.com/sfotiadis/vexr/commit/8a245f871fea3fcc19f132d3554efc803f08c061))
+* **deps:** update module google.golang.org/grpc to v1.85.1 ([#28](https://github.com/sfotiadis/vexr/issues/28)) ([75b6e94](https://github.com/sfotiadis/vexr/commit/75b6e94800f7dbcef9b4a2d7a7fc70e382290115))
+* **deps:** update module k8s.io/client-go to v0.37.4 ([#27](https://github.com/sfotiadis/vexr/issues/27)) ([d4a18d1](https://github.com/sfotiadis/vexr/commit/d4a18d15f7990ba927da41ba36d32820c6a81215))
+
 ## [0.2.1](https://github.com/sfotiadis/vexr/compare/v0.2.0...v0.2.1) (2026-12-08)
 
 
