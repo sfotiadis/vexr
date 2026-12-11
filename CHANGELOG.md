@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/sfotiadis/vexr/compare/v0.2.2...v0.2.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/net to v0.64.0 [security] ([#33](https://github.com/sfotiadis/vexr/issues/33)) ([14cf29b](https://github.com/sfotiadis/vexr/commit/14cf29b5998edf94e5e63580eef594bbaa7663a5))
+
 ## [0.2.2](https://github.com/sfotiadis/vexr/compare/v0.2.1...v0.2.2) (2026-12-10)
 
 
