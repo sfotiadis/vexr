@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4](https://github.com/sfotiadis/vexr/compare/v0.2.3...v0.2.4) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update golang:1.27.5-trixie docker digest to 0927a69 ([#36](https://github.com/sfotiadis/vexr/issues/36)) ([7f0b7a7](https://github.com/sfotiadis/vexr/commit/7f0b7a735f2216a4bab3dd63d19771fc838a5d00))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#35](https://github.com/sfotiadis/vexr/issues/35)) ([dd25981](https://github.com/sfotiadis/vexr/commit/dd25981f33fdbbb4f92376e3c01618e10ca15472))
+
 ## [0.2.3](https://github.com/sfotiadis/vexr/compare/v0.2.2...v0.2.3) (2026-12-11)
 
 
