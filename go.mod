@@ -3,7 +3,7 @@ module github.com/sfotiadis/vexr
 go 1.27.5
 
 require (
-	github.com/cilium/cilium v1.20.5
+	github.com/cilium/cilium v1.20.6
 	github.com/go-logr/logr v1.4.4
 	github.com/google/go-cmp v0.7.0
 	github.com/google/uuid v1.6.0
