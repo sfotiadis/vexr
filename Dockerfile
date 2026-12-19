@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build on the native platform and cross-compile (no QEMU needed for multi-arch images).
-FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:7431b4b97b9492df0caa432bb1ea7f2c82c7018d2f7a19ae682695d521b74ac2 AS build
 
 ARG TARGETOS
 ARG TARGETARCH
